@@ -132,6 +132,11 @@ class ChronosOperatorV2(Operator):
             file_group=self.file_group,
             values_metadata=settings.RECIPE_METADATA_KEY,
         ).first()
+        tumor_or_normal = FileRepository.filter(
+            metadata={settings.CMO_SAMPLE_NAME_METADATA_KEY: cmo_sample_name},
+            file_group=self.file_group,
+            values_metadata=settings.TUMOR_OR_NORMAL_METADATA_KEY,
+        ).first()
         job_tags = copy.deepcopy(tags)
         job_tags.update(
             {
@@ -140,7 +145,9 @@ class ChronosOperatorV2(Operator):
                 settings.REQUEST_ID_METADATA_KEY: request_id,
                 settings.RECIPE_METADATA_KEY: gene_panel,
                 settings.CMO_SAMPLE_NAME_METADATA_KEY: cmo_sample_name,
+                settings.TUMOR_OR_NORMAL_METADATA_KEY: tumor_or_normal,
                 "target": target,
+
             }
         )
         job_json = {
@@ -157,6 +164,7 @@ class ChronosOperatorV2(Operator):
                 settings.REQUEST_ID_METADATA_KEY: request_id,
                 settings.RECIPE_METADATA_KEY: gene_panel,
                 settings.CMO_SAMPLE_NAME_METADATA_KEY: cmo_sample_name,
+                settings.TUMOR_OR_NORMAL_METADATA_KEY: tumor_or_normal,
             },
         }
         return job_json
