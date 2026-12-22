@@ -193,3 +193,75 @@ class OperatorAPITest(APITestCase):
         response = self.client.delete("{}{}/".format(self.url, self.v1.id))
         self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
         self.assertTrue(Operator.objects.filter(id=self.v1.id).exists())
+
+
+class SDKOperatorRegisterAPITest(APITestCase):
+    url = "/v0/run/sdk-operator/"
+
+    def setUp(self):
+        from file_system.models import FileGroup
+        from runner.models import Pipeline
+
+        self.user = User.objects.create_user(username="sdk", password="password", email="sdk@example.com")
+        self.client.force_authenticate(user=self.user)
+        file_group = FileGroup.objects.create(name="test", slug="test")
+        self.pipeline = Pipeline.objects.create(
+            name="Tempo Somatic", output_directory="/tmp", output_file_group=file_group
+        )
+        self.body = {
+            "name": "TempoSomatic",
+            "version": "v0.1.0",
+            "class_name": "TempoSomatic",
+            "package_name": "tempo_somatic",
+            "github": "https://github.com/mskcc/tempo-somatic-opearator.git",
+            "pipeline_id": str(self.pipeline.id),
+        }
+
+    @patch("operator_manager.views.build_operator_image.delay")
+    def test_register_creates_operator_links_pipeline_and_builds(self, build_delay):
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(self.url, self.body, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        data = response.json()
+        operator = Operator.objects.get(id=data["id"])
+        self.assertEqual(operator.type, OperatorVersion.V2)
+        self.assertEqual(operator.github_url, self.body["github"])
+        self.assertEqual(data["version"], "v0.1.0")
+        self.assertEqual(data["status"], "INSTALLING")
+        self.assertEqual(data["pipelines"], [str(self.pipeline.id)])
+        self.pipeline.refresh_from_db()
+        self.assertEqual(self.pipeline.operator_id, operator.id)
+        build_delay.assert_called_once_with(operator.id)
+
+    @patch("operator_manager.views.build_operator_image.delay")
+    def test_register_new_tag_updates_same_operator(self, build_delay):
+        with self.captureOnCommitCallbacks(execute=True):
+            first = self.client.post(self.url, self.body, format="json").json()
+        Operator.objects.filter(id=first["id"]).update(status=OperatorStatus.READY)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(self.url, {**self.body, "version": "v0.2.0"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json()["id"], first["id"])
+        self.assertEqual(Operator.objects.filter(type=OperatorVersion.V2).count(), 1)
+        operator = Operator.objects.get(id=first["id"])
+        self.assertEqual(operator.version, "v0.2.0")
+        self.assertEqual(operator.status, OperatorStatus.INSTALLING)
+        self.assertEqual(build_delay.call_count, 2)
+
+    @patch("operator_manager.views.build_operator_image.delay")
+    def test_register_same_tag_does_not_rebuild(self, build_delay):
+        with self.captureOnCommitCallbacks(execute=True):
+            first = self.client.post(self.url, self.body, format="json").json()
+        Operator.objects.filter(id=first["id"]).update(status=OperatorStatus.READY)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(self.url, self.body, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json()["status"], "READY")
+        build_delay.assert_called_once()
+
+    def test_register_unknown_pipeline(self):
+        import uuid
+
+        response = self.client.post(self.url, {**self.body, "pipeline_id": str(uuid.uuid4())}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("pipeline_id", response.json())

@@ -770,19 +770,25 @@ def complete_job(self, run_id, outputs, run_log_location=None, inputs_json_locat
 
             _job_finished_notify(run, run_log_location, inputs_json_location)
 
-            for trigger in run.run_obj.operator_run.operator.from_triggers.filter(run_type=TriggerRunType.INDIVIDUAL):
+            operator_run = run.run_obj.operator_run
+            if not operator_run or not operator_run.operator:
+                # Runs submitted directly (e.g. `voyager-sdk operator run`) have no operator to chain from
+                return
+            for trigger in operator_run.operator.from_triggers.filter(run_type=TriggerRunType.INDIVIDUAL):
                 create_jobs_from_chaining.delay(
                     trigger.to_operator_id,
                     trigger.from_operator_id,
                     [run_id],
                     job_group_id=job_group_id,
-                    parent=str(run.run_obj.operator_run.id) if run.run_obj.operator_run else None,
+                    parent=str(operator_run.id),
                 )
         else:
             logger.warning("Run %s is processing by another worker" % run_id)
 
 
 def _upload_qc_report(run):
+    if not run.operator_run or not run.operator_run.operator:
+        return
     operator = OperatorFactory.get_by_model(
         run.operator_run.operator, job_group_id=run.job_group_id, job_group_notifier_id=run.job_group_notifier_id
     )

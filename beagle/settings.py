@@ -401,6 +401,14 @@ JIRA_DELIVERY_DATE_FIELD_ID = os.environ.get("JIRA_DELIVERY_DATE_FIELD_ID", "cus
 
 BEAGLE_URL = os.environ.get("BEAGLE_URL", "http://silo:5001")
 
+# voyager-sdk (V2) operators run as containers that call back into this Beagle instance
+VOYAGER_SDK_BASE_URL = os.environ.get("BEAGLE_VOYAGER_SDK_BASE_URL", BEAGLE_URL)
+# DRF token of the service user the operator container authenticates as (manage.py drf_create_token <user>)
+VOYAGER_SDK_SERVICE_TOKEN = os.environ.get("BEAGLE_VOYAGER_SDK_SERVICE_TOKEN")
+# Docker network for operator containers, e.g. "host" when Beagle is only reachable from the host network
+VOYAGER_SDK_CONTAINER_NETWORK = os.environ.get("BEAGLE_VOYAGER_SDK_CONTAINER_NETWORK") or None
+VOYAGER_SDK_CONTAINER_TIMEOUT = int(os.environ.get("BEAGLE_VOYAGER_SDK_CONTAINER_TIMEOUT", "600"))
+
 BEAGLE_NATS_UPSERT_REQUEST_QUEUE = os.environ.get("BEAGLE_NATS_UPSERT_REQUEST_QUEUE", "beagle_nats_queue")
 BEAGLE_RUNNER_QUEUE = os.environ.get("BEAGLE_RUNNER_QUEUE", "beagle_runner_queue")
 BEAGLE_DEFAULT_QUEUE = os.environ.get("BEAGLE_DEFAULT_QUEUE", "beagle_default_queue")

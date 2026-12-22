@@ -24,6 +24,7 @@ from runner.views.run_api_view import (
     OperatorSamplesLatestViewSet,
     OperatorSamplesAllViewSet,
 )
+from operator_manager.views import SDKOperatorRegisterView
 from runner.views.pipeline_view import PipelineViewSet, PipelineResolveViewSet, PipelineDownloadViewSet
 
 
@@ -57,4 +58,5 @@ urlpatterns = [
     path("operator/argos-mapping/", ArgosMappingViewSet.as_view()),
     path("operator/argos-dataclinical/", ArgosDataClinicalViewSet.as_view()),
     path("cwljson/", CWLJsonViewSet.as_view()),
+    path("sdk-operator/", SDKOperatorRegisterView.as_view(), name="sdk-operator-register"),
 ]
