@@ -21,6 +21,7 @@ def operator_config(operator=None, pipeline=None):
     VOYAGER_SDK_SERVICE_TOKEN="service-token",
     VOYAGER_SDK_CONTAINER_NETWORK="host",
     VOYAGER_SDK_CONTAINER_TIMEOUT=120,
+    VOYAGER_SDK_OUTPUT_DIRECTORY=None,
 )
 class SDKOperatorTest(TestCase):
     def setUp(self):
@@ -64,7 +65,18 @@ class SDKOperatorTest(TestCase):
         self.sdk_operator().container_runner()
         container_runner.assert_called_once_with(
             "temposomatic:v0-1-0",
-            config={"mode": "SERVICE", "service_token": "service-token", "base_url": "http://beagle:5001"},
+            config={
+                "mode": "SERVICE",
+                "service_token": "service-token",
+                "base_url": "http://beagle:5001",
+                "email": None,
+                "auth_token": None,
+                "refresh_token": None,
+                "default_file_group": str(self.file_group.id),
+                "output_file_group": None,
+                "output_directory": None,
+                "pipeline_cache": None,
+            },
             environment={"TEMPO_BAM": "fg-1", "TEMPO_PAIRING_FILE": "/data/voyager/pairs.txt"},
             volumes={"/data/voyager": {"bind": "/data/voyager", "mode": "ro"}},
             timeout=120,
@@ -122,3 +134,34 @@ class SDKOperatorTest(TestCase):
         self.assertIs(config, operator_runner.return_value.operator_config)
         operator.operator_config
         fetch.assert_called_once()
+
+
+class SDKOperatorServiceConfigTest(TestCase):
+    """The config written into the operator container must satisfy the SDK's Config, which has no defaults."""
+
+    def test_service_config_loads_in_sdk_config(self):
+        import json
+        import os
+        import tempfile
+        from config.config import Config
+
+        file_group = FileGroup.objects.create(name="fg", slug="fg")
+        model = Operator.objects.create(
+            name="X", type=OperatorVersion.V2, class_name="X", status=OperatorStatus.READY, docker_image_tag="x:1"
+        )
+        operator = SDKOperator(model, file_group=str(file_group.id))
+        service_config = operator.service_config()
+        # Keys the SDK reads on the operator's production path (Operator.__init__, auth, repositories)
+        for key in ("mode", "service_token", "base_url", "default_file_group", "output_directory", "pipeline_cache"):
+            self.assertIn(key, service_config)
+        self.assertEqual(service_config["default_file_group"], str(file_group.id))
+
+        with tempfile.TemporaryDirectory() as home:
+            path = os.path.join(home, "config.json")
+            with open(path, "w") as f:
+                json.dump(service_config, f)
+            instance = object.__new__(Config)
+            object.__setattr__(instance, "_config_file", path)
+            instance._load_config()
+            self.assertEqual(instance.default_file_group, str(file_group.id))
+            self.assertEqual(instance.mode, "SERVICE")

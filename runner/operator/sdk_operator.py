@@ -57,12 +57,20 @@ class SDKOperator(Operator):
             kwargs["network_mode"] = settings.VOYAGER_SDK_CONTAINER_NETWORK
         return OperatorContainerRunner(self.model.docker_image_tag, **kwargs)
 
-    @staticmethod
-    def service_config():
+    def service_config(self):
+        # The SDK's Config raises for any key it reads that is missing (no defaults when the file exists),
+        # so send every key it uses; OperatorContainerRunner replaces pipeline_cache with the container's path.
         return {
             "mode": "SERVICE",
             "service_token": settings.VOYAGER_SDK_SERVICE_TOKEN,
             "base_url": settings.VOYAGER_SDK_BASE_URL,
+            "email": None,
+            "auth_token": None,
+            "refresh_token": None,
+            "default_file_group": str(self.file_group) if self.file_group else None,
+            "output_file_group": None,
+            "output_directory": settings.VOYAGER_SDK_OUTPUT_DIRECTORY,
+            "pipeline_cache": None,
         }
 
     @property

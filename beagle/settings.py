@@ -408,6 +408,8 @@ VOYAGER_SDK_SERVICE_TOKEN = os.environ.get("BEAGLE_VOYAGER_SDK_SERVICE_TOKEN")
 # Docker network for operator containers, e.g. "host" when Beagle is only reachable from the host network
 VOYAGER_SDK_CONTAINER_NETWORK = os.environ.get("BEAGLE_VOYAGER_SDK_CONTAINER_NETWORK") or None
 VOYAGER_SDK_CONTAINER_TIMEOUT = int(os.environ.get("BEAGLE_VOYAGER_SDK_CONTAINER_TIMEOUT", "600"))
+# Default for runs whose job has no output_directory (only used by SDK code paths that submit runs themselves)
+VOYAGER_SDK_OUTPUT_DIRECTORY = os.environ.get("BEAGLE_VOYAGER_SDK_OUTPUT_DIRECTORY") or None
 
 BEAGLE_NATS_UPSERT_REQUEST_QUEUE = os.environ.get("BEAGLE_NATS_UPSERT_REQUEST_QUEUE", "beagle_nats_queue")
 BEAGLE_RUNNER_QUEUE = os.environ.get("BEAGLE_RUNNER_QUEUE", "beagle_runner_queue")
